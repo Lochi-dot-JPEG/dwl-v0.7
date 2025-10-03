@@ -123,7 +123,7 @@ index def2562..9bf4651 100644
 @@ -413,6 +430,8 @@ static struct wlr_box sgeom;
  static struct wl_list mons;
  static Monitor *selmon;
- 
+
 +static int resizelock = 0;   /* do not actually resize during arrange */
 +
  #ifdef XWAYLAND
@@ -132,7 +132,7 @@ index def2562..9bf4651 100644
 @@ -515,12 +534,52 @@ arrange(Monitor *m)
  								: c->scene->node.parent);
  	}
- 
+
 -	if (m->lt[m->sellt]->arrange)
 +	if (m->lt[m->sellt]->arrange) {
 +		preparegaps(m);
@@ -141,8 +141,9 @@ index def2562..9bf4651 100644
 +	}
  	motionnotify(0, NULL, 0, 0, 0, 0);
  	checkidleinhibitor(NULL);
+	warpcursor(focustop(selmon));
  }
- 
+
 +void
 +arrangegaps(Monitor *m)
 +{
@@ -186,7 +187,7 @@ index def2562..9bf4651 100644
 @@ -991,6 +1050,12 @@ createmon(struct wl_listener *listener, void *data)
  	for (i = 0; i < LENGTH(m->layers); i++)
  		wl_list_init(&m->layers[i]);
- 
+
 +	m->enablegaps = enablegaps;
 +	m->gappih = gappih;
 +	m->gappiv = gappiv;
@@ -199,7 +200,7 @@ index def2562..9bf4651 100644
 @@ -1173,6 +1238,12 @@ cursorwarptohint(void)
  	}
  }
- 
+
 +void
 +defaultgaps(const Arg *arg)
 +{
@@ -212,7 +213,7 @@ index def2562..9bf4651 100644
 @@ -1526,6 +1597,83 @@ incnmaster(const Arg *arg)
  	arrange(selmon);
  }
- 
+
 +void
 +incgaps(const Arg *arg)
 +{
@@ -296,7 +297,7 @@ index def2562..9bf4651 100644
 @@ -2034,6 +2182,31 @@ pointerfocus(Client *c, struct wlr_surface *surface, double sx, double sy,
  	wlr_seat_pointer_notify_motion(seat, time, sx, sy);
  }
- 
+
 +void
 +preparegaps(Monitor *m)
 +{
@@ -328,7 +329,7 @@ index def2562..9bf4651 100644
 @@ -2185,6 +2358,11 @@ resize(Client *c, struct wlr_box geo, int interact)
  	struct wlr_box *bbox;
  	struct wlr_box clip;
- 
+
 +	if (resizelock) {
 +		c->geom = geo;
 +		return;
@@ -336,11 +337,11 @@ index def2562..9bf4651 100644
 +
  	if (!c->mon || !client_surface(c)->mapped)
  		return;
- 
+
 @@ -2354,6 +2532,16 @@ setgamma(struct wl_listener *listener, void *data)
  	wlr_output_schedule_frame(m->wlr_output);
  }
- 
+
 +void
 +setgaps(int oh, int ov, int ih, int iv)
 +{
@@ -357,7 +358,7 @@ index def2562..9bf4651 100644
 @@ -2741,6 +2929,15 @@ togglefullscreen(const Arg *arg)
  		setfullscreen(sel, !sel->isfullscreen);
  }
- 
+
 +void
 +togglegaps(const Arg *arg)
 +{
@@ -370,6 +371,5 @@ index def2562..9bf4651 100644
  void
  toggletag(const Arg *arg)
  {
--- 
+--
 2.48.1
-

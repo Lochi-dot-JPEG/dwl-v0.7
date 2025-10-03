@@ -6,16 +6,35 @@
 /* appearance */
 static const int sloppyfocus               = 1;  /* focus follows mouse */
 static const int bypass_surface_visibility = 0;  /* 1 means idle inhibitors will disable idle tracking even if it's surface isn't visible  */
+static const int enablegaps                = 1;  /* 1 means gaps are enabled */
+static const int smartgaps                 = 0;  /* 1 means no outer gap when there is only one window */
+static const int monoclegaps               = 0;  /* 1 means outer gaps in monocle layout */
 static const unsigned int borderpx         = 0;  /* border pixel of windows */
-static const float rootcolor[]             = COLOR(0x222222ff);
+static const unsigned int gappih           = 10; /* horiz inner gap between windows */
+static const unsigned int gappiv           = 10; /* vert inner gap between windows */
+static const unsigned int gappoh           = 0; /* horiz outer gap between windows and screen edge */
+static const unsigned int gappov           = 0; /* vert outer gap between windows and screen edge */
 static const float bordercolor[]           = COLOR(0x444444ff);
 static const float focuscolor[]            = COLOR(0x005577ff);
 static const float urgentcolor[]           = COLOR(0xff0000ff);
+static const int showbar                   = 1; /* 0 means no bar */
+static const int topbar                    = 1; /* 0 means bottom bar */
+static const char *fonts[]                 = {"JetBrainsMono Nerd Font Mono 13"};
+static const float rootcolor[]             = COLOR(0x000000ff);
 /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
+static uint32_t colors[][3]                = {
+	/*               fg          bg          border    */
+	[SchemeNorm] = { 0xbbbbbbff, 0x222222ff, 0x444444ff },
+	[SchemeSel]  = { 0xeeeeeeff, 0x005577ff, 0x005577ff },
+	[SchemeUrg]  = { 0,          0,          0x770000ff },
+};
+
 static const float fullscreen_bg[]         = {0.1f, 0.1f, 0.1f, 1.0f}; /* You can also use glsl colors */
 
 /* tagging - TAGCOUNT must be no greater than 31 */
-#define TAGCOUNT (9)
+#define TAGCOUNT (5)
+/* tagging */
+static char *tags[] = { "1", "2", "3", "4", "5" };
 
 /* logging */
 static int log_level = WLR_ERROR;
@@ -26,6 +45,8 @@ static const Rule rules[] = {
 	/* examples: */
 	{ "Gimp_EXAMPLE",     NULL,       0,            1,           -1 }, /* Start on currently visible tags floating, not tiled */
 	{ "firefox_EXAMPLE",  NULL,       1 << 8,       0,           -1 }, /* Start on ONLY tag "9" */
+	{ "kitty",            NULL,       0b01000,       0,           -1 }, /* Start on ONLY tag "4" */
+	{ "zen-browser",      NULL,       0b00100,       0,           -1 }, /* Start on ONLY tag "4" */
 };
 
 /* layout(s) */
@@ -126,16 +147,18 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 /* commands */
 
 static const char *termcmd[] = { "kitty", NULL };
-//static const char *menucmd[] = { "wmenu-run", NULL };
-static const char *menucmd[] = { "sh", "~/.config/rofi/launchers/type-3/launcher.sh", NULL };
+static const char *menucmd[] = { "wmenu-run",
+"-f", "JetBrainsMono Nerd Font Mono 13", "-l", "10", NULL
+};
+//static const char *menucmd[] = { "sh", "~/.config/rofi/launchers/type-3/launcher.sh", NULL };
 static const char *browsercmd[] = { "zen-browser", NULL };
 static const char *altbrowsercmd[] = { "chromium", NULL };
 static const char *volup[] = { "wpctl", "set-volume" ,"-l", "1", "@DEFAULT_AUDIO_SINK@", "2%+", NULL};
 static const char *voldown[] = { "wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "2%-", NULL};
-static const char *emojicmd[] = { "sh", "~/Scripts/emojis.sh", NULL };
-static const char *bookmarkcmd[] = { "sh", "~/Scripts/bookmarks.sh", NULL };
-static const char *powercmd[] = { "sh", "~/.config/rofi/powermenu/type-2/powermenu.sh", NULL };
-static const char *wallcmd[] = { "sh", "~/Scripts/swaywallpaper.sh", NULL };
+static const char *emojicmd[] = { "sh", "$HOME/Scripts/emojis.sh", NULL };
+static const char *bookmarkcmd[] = { "sh", "$HOME/Scripts/bookmarks.sh", NULL };
+static const char *powercmd[] = { "sh", "$HOME/config/rofi/powermenu/type-2/powermenu.sh", NULL };
+static const char *wallcmd[] = { "sh", "$HOME/Scripts/swaywallpaper.sh", NULL };
 
 static const Key keys[] = {
 	/* Note that Shift changes certain key codes: c -> C, 2 -> at, etc. */
@@ -166,6 +189,7 @@ static const Key keys[] = {
 	{ MODKEY,                    XKB_KEY_space,      setlayout,      {0} },
 	{ MODKEY,                    XKB_KEY_apostrophe,      togglefloating, {0} },
 	{ MODKEY,                    XKB_KEY_semicolon,         togglefullscreen, {0} },
+	{ MODKEY,                    XKB_KEY_b,          togglebar,      {0} },
 	{ MODKEY,                    XKB_KEY_0,          view,           {.ui = ~0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_parenright, tag,            {.ui = ~0} },
 	{ MODKEY,                    XKB_KEY_comma,      focusmon,       {.i = WLR_DIRECTION_LEFT} },
@@ -177,7 +201,7 @@ static const Key keys[] = {
 	TAGKEYS(          XKB_KEY_d, XKB_KEY_numbersign,                 2),
 	TAGKEYS(          XKB_KEY_f, XKB_KEY_dollar,                     3),
 	TAGKEYS(          XKB_KEY_g, XKB_KEY_percent,                    4),
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Q,          spawn,          {.v = powercmd}},
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Q,          quit,          {} },
 
 	/* Ctrl-Alt-Backspace and Ctrl-Alt-Fx used to be handled by X server */
 	{ WLR_MODIFIER_CTRL|WLR_MODIFIER_ALT,XKB_KEY_Terminate_Server, quit, {0} },
@@ -190,7 +214,19 @@ static const Key keys[] = {
 };
 
 static const Button buttons[] = {
-	{ ALTKEY|SHIFTKEY, BTN_LEFT,   moveresize,     {.ui = CurMove} },
-	//{ MODKEY, BTN_MIDDLE, togglefloating, {0} },
-	{ ALTKEY|SHIFTKEY, BTN_RIGHT,  moveresize,     {.ui = CurResize} },
+	/*{ , BTN_LEFT,   moveresize,     {.ui = CurMove} },
+	{ MODKEY, BTN_MIDDLE, togglefloating, {0} },
+	{ ALTKEY|SHIFTKEY, BTN_RIGHT,  moveresize,     {.ui = CurResize} },*/
+
+	{ ClkLtSymbol, 0,      BTN_LEFT,   setlayout,      {.v = &layouts[0]} },
+	{ ClkLtSymbol, 0,      BTN_RIGHT,  setlayout,      {.v = &layouts[2]} },
+	{ ClkTitle,    0,      BTN_MIDDLE, zoom,           {0} },
+	{ ClkStatus,   0,      BTN_MIDDLE, spawn,          {.v = termcmd} },
+	{ ClkClient,   ALTKEY|SHIFTKEY, BTN_LEFT,   moveresize,     {.ui = CurMove} },
+	//{ ClkClient,   MODKEY, BTN_MIDDLE, togglefloating, {0} },
+	{ ClkClient,   ALTKEY|SHIFTKEY, BTN_RIGHT,  moveresize,     {.ui = CurResize} },
+	{ ClkTagBar,   0,      BTN_LEFT,   view,           {0} },
+	{ ClkTagBar,   0,      BTN_RIGHT,  toggleview,     {0} },
+	{ ClkTagBar,   MODKEY, BTN_LEFT,   tag,            {0} },
+	{ ClkTagBar,   MODKEY, BTN_RIGHT,  toggletag,      {0} },
 };
